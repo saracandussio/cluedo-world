@@ -1,0 +1,105 @@
+"""Prompt of the single growing conversation.
+
+The first user message is the fixed instructions (map, actions, answer
+format) with the initial position in the {{grid_state}} slot. Then, at every
+step, the model's answer (one JSON object, e.g. {"action": "LEDGER",
+"weapon": "knife"}) and the action's output are appended as they are.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+from . import rules as R
+from .spec import MapSpec
+
+PLACEHOLDER = "{{grid_state}}"
+
+TEMPLATE = """# Instructions
+
+You are a detective solving a murder case by moving through a building and using investigation actions. Find the culprit, the crime scene and the weapon, then accuse.
+
+Rules:
+- UP, DOWN, LEFT, RIGHT move you one cell. A move returns OK. followed by your current position.
+- Investigation actions only work in the room where they are located.
+- The culprit is the owner of the murder weapon. Every weapon belongs to a different suspect, and every weapon is equally likely.
+- The crime scene is one of the candidate rooms, each equally likely. SEARCH inside a candidate room tells whether it is the crime scene. Corridors are never the crime scene.
+- ACCUSE only works in the {accuse_room}. You have one attempt; it ends the case.
+- You have at most {budget} actions. Solve the case with as few actions as possible on average.
+
+Suspects: {suspects}.
+Weapons: {weapons}.
+Candidate crime scenes: {candidates}.
+
+Map (cell: exits):
+{map}
+
+Actions:
+{actions}
+
+Your answer must be a single valid JSON object, for example {{"action": "UP"}} or {{"action": "LEDGER", "weapon": "rope"}}. Start with {{ and end with }} exactly.
+
+# Start
+
+{placeholder}"""
+
+
+def map_lines(spec: MapSpec) -> str:
+    lines = []
+    for cid, cell in spec.cells.items():
+        exits = ", ".join(f"{d} -> {spec.cells[n].name}" for d, n in sorted(spec.neighbors[cid].items()))
+        extra = []
+        tools = spec.tools_at(cid)
+        if tools:
+            extra.append("actions: " + ", ".join(t.name for t in tools))
+        if cid in spec.scene_candidates:
+            extra.append("candidate crime scene")
+        if cid == spec.start:
+            extra.append("start")
+        tail = f" ({'; '.join(extra)})" if extra else ""
+        lines.append(f"- {cell.name}{tail}: {exits}")
+    return "\n".join(lines)
+
+
+def action_lines(spec: MapSpec) -> str:
+    out = [f"- {d}: move one cell {d.lower()}" for d in R.MOVE_TOOLS]
+    out.append(f"- {R.SEARCH_TOOL}: tells whether the current room is the crime scene (candidate rooms only)")
+    for t in spec.tools.values():
+        out.append(f"- {t.name}: {t.description} ({spec.cells[t.location].name} only)")
+    room = spec.cells[spec.accuse_location].name
+    out.append(f"- {R.ACCUSE_TOOL}: arguments culprit, scene, weapon ({room} only); ends the case")
+    return "\n".join(out)
+
+
+def prompt_template(spec: MapSpec, budget: int) -> str:
+    return TEMPLATE.format(
+        accuse_room=spec.cells[spec.accuse_location].name, budget=budget,
+        suspects=", ".join(spec.suspects), weapons=", ".join(spec.weapons),
+        candidates=", ".join(spec.cells[c].name for c in spec.scene_candidates),
+        map=map_lines(spec), actions=action_lines(spec), placeholder=PLACEHOLDER,
+    )
+
+
+def render(template: str, state_lines: list[str]) -> str:
+    return template.replace(PLACEHOLDER, "\n".join(state_lines))
+
+
+def answer(name: str, args: dict) -> str:
+    return json.dumps({"action": name, **args})
+
+
+def parse(text: str) -> tuple[str, dict] | None:
+    """Last JSON object in the text -> (action, args). None if unparsable."""
+    for m in reversed(list(re.finditer(r"\{[^{}]*\}", text))):
+        try:
+            obj = json.loads(m.group(0))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("action"), str):
+            name = obj.pop("action").strip().upper()
+            return name, {k: v for k, v in obj.items()}
+    return None
+
+
+def all_action_names(spec: MapSpec) -> list[str]:
+    return list(R.MOVE_TOOLS) + [R.SEARCH_TOOL] + list(spec.tools) + [R.ACCUSE_TOOL]
