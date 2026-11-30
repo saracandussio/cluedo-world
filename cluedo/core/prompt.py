@@ -78,9 +78,9 @@ def cell_symbols(spec: MapSpec) -> dict[str, str]:
 
 
 def grid_lines(spec: MapSpec, here: str | None = None) -> str:
-    """The map drawn as a grid (as in Arghal et al.): one symbol per cell
-    (rooms by initial, corridors _), walls # all around, row and column
-    numbers, UP = row above; `here` is drawn as A. Only valid if grid
+    """The map drawn as a grid (as in Arghal et al., without coordinates): one
+    symbol per cell (rooms by initial, corridors _), walls # all around, UP =
+    row above; `here` is drawn as A. Only valid if grid
     adjacency is exactly the map's edges: checked here, so the drawing never
     misleads."""
     pos = {c.xy: cid for cid, c in spec.cells.items()}
@@ -91,10 +91,7 @@ def grid_lines(spec: MapSpec, here: str | None = None) -> str:
     xs, ys = [x for x, _ in pos], [y for _, y in pos]
     cols, rows = range(min(xs) - 1, max(xs) + 2), range(max(ys) + 1, min(ys) - 2, -1)
     sym = dict(cell_symbols(spec), **({here: AGENT} if here else {}))
-    out = ["  " + " ".join(str(i) for i in range(len(cols)))]
-    for r, y in enumerate(rows):
-        out.append(f"{r} " + " ".join(sym[pos[(x, y)]] if (x, y) in pos else WALL for x in cols))
-    return "\n".join(out)
+    return "\n".join(" ".join(sym[pos[(x, y)]] if (x, y) in pos else WALL for x in cols) for y in rows)
 
 
 def grid_legend(spec: MapSpec) -> str:

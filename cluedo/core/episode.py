@@ -42,7 +42,8 @@ def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: 
     move_feedback: how the agent's position is shown, at the start and after
     every move (after OK. or the error): "position" (Current position: X.),
     "map" (that plus the whole map with "you are here") or "grid" (the map
-    drawn as a grid with the agent as A, instead of the position line)."""
+    drawn as a grid with the agent as A, instead of the position line; moves
+    are mute: they return only the updated grid, a wall leaves it unchanged)."""
     from ..dataset import budget_for
 
     assert move_feedback in ("position", "map", "grid"), move_feedback
@@ -85,7 +86,10 @@ def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: 
             shown = env.step(name, args, override=iv.result if iv else None)
             content = shown.observation
             if name in R.MOVE_TOOLS:
-                content = f"{content}\n{state()}" if content else state()
+                if move_feedback == "grid":
+                    content = state()  # mute move: no OK., no error, just the updated map
+                else:
+                    content = f"{content}\n{state()}" if content else state()
         messages.append({"role": "user", "content": content})
         steps.append(record)
     return {
