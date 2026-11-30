@@ -418,3 +418,18 @@ def test_move_feedback_grid():
     assert blocked == P.grid_lines(spec, here="hall")  # a wall: the same map, nothing else
     assert moved == P.grid_lines(spec, here="c1")
     assert "# # #" not in tool and "Current position" not in tool  # tools return their output only
+
+
+def test_give_up_after_consecutive_turns_without_action():
+    from cluedo.core.episode import run
+
+    spec = maps.get("map_a")
+    w = next(worlds(spec))
+    # one bad turn, a valid move (resets), then three bad turns in a row
+    outs = iter(["no action", P.answer("UP", {}), "still", "nothing", "here", P.answer("UP", {})])
+    traj = run(spec, w, lambda m: next(outs))
+    assert traj["outcome"] == {"status": "gave_up", "turns_without_action": 3}
+    assert len(traj["steps"]) == 5 and traj["episode_params"]["give_up_after"] == 3
+    never = iter(["x"] * 10)
+    traj = run(spec, w, lambda m: next(never), budget=10, give_up_after=None)
+    assert traj["outcome"]["status"] == "budget_exhausted" and len(traj["steps"]) == 10

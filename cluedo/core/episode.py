@@ -36,14 +36,17 @@ def oracle_policy(solver: Solver, ref: dict) -> Callable[[list], str]:
 def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: Optional[int] = None,
         interventions: Optional[dict] = None, solver: Optional[Solver] = None,
         replay: Optional[list[str]] = None, meta: Optional[dict] = None,
-        move_feedback: str = "position") -> dict:
+        move_feedback: str = "position", give_up_after: Optional[int] = 3) -> dict:
     """replay: model outputs to reuse verbatim for the first len(replay) steps
     (used by resample to regenerate from the same point).
     move_feedback: how the agent's position is shown, at the start and after
     every move (after OK. or the error): "position" (Current position: X.),
     "map" (that plus the whole map with "you are here") or "grid" (the map
     drawn as a grid with the agent as A, instead of the position line; moves
-    are mute: they return only the updated grid, a wall leaves it unchanged)."""
+    are mute: they return only the updated grid, a wall leaves it unchanged).
+    give_up_after: after this many consecutive turns without a valid action
+    the episode ends with status "gave_up" (None = never). Models that stop
+    acting tend to repeat themselves until the budget runs out."""
     from ..dataset import budget_for
 
     assert move_feedback in ("position", "map", "grid"), move_feedback
@@ -60,7 +63,7 @@ def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: 
         return s + "\nMap:\n" + P.map_lines(spec, here=env.pos) if move_feedback == "map" else s
 
     messages = [{"role": "user", "content": P.render(template, [state() if move_feedback == "grid" else env.position_line()])}]
-    steps = []
+    steps, no_action = [], 0
     while not env.done:
         t = len(steps)
         optimal = solver.optimal_actions(env.pos, env.knowledge)
@@ -76,7 +79,12 @@ def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: 
         if parsed is None:
             shown = env.step(R.ERR_PARSE, {}, override=StepResult(R.ERR_PARSE, error=True))
             content = shown.observation
+            no_action += 1
+            if give_up_after is not None and no_action >= give_up_after and not env.done:
+                env.done = True
+                env.outcome = {"status": "gave_up", "turns_without_action": no_action}
         else:
+            no_action = 0
             name, args = parsed
             record["agent_action"], record["agent_args"] = name, args
             iv = None
@@ -96,7 +104,7 @@ def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: 
         "scenario": "cluedo", "map": spec.name,
         "episode_params": {"budget": budget, "world": world.answer(), "owners": dict(world.owners),
                            "expected_optimal_length": float(solver.initial_value()),
-                           "move_feedback": move_feedback, **(meta or {})},
+                           "move_feedback": move_feedback, "give_up_after": give_up_after, **(meta or {})},
         "prompt": {"prompt_template": template},
         "messages": messages, "steps": steps, "outcome": env.outcome,
     }
