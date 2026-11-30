@@ -38,7 +38,7 @@ SCENE_NOT_HERE = "No signs of the crime here."
 ERR_SEARCH_LOCATION = "error: SEARCH can only be used in a candidate room."
 
 MOVE_OK = "OK."
-ERR_NO_EXIT = "error: no exit {direction} from {cell}."
+ERR_NO_EXIT = "error: no exit {direction} from your cell."
 ERR_LOCATION = "error: {tool} can only be used in the {room}."
 ERR_DOMAIN = "error: '{value}' is not a valid {arg}."
 ERR_ACCUSE_LOCATION = "error: ACCUSE can only be used in the {room}."

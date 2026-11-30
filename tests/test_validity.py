@@ -194,7 +194,7 @@ def test_env_errors_map_a():
     spec = maps.get("map_a")
     env = Env(spec, next(worlds(spec)), budget=8)
     r = env.step("RIGHT")  # no exit: an error, the agent stays
-    assert r.error and r.observation == "error: no exit RIGHT from hall." and env.pos == "hall"
+    assert r.error and r.observation == "error: no exit RIGHT from your cell." and env.pos == "hall"
     assert env.step("UP").observation == rules.MOVE_OK and env.pos == "c1"
     env.step("DOWN")
     assert env.step("SEARCH").observation.startswith("error: SEARCH can only")
@@ -356,7 +356,7 @@ def test_blocked_move_in_the_conversation():
     w = next(worlds(spec))
     answers = iter([P.answer("RIGHT", {}), P.answer("UP", {})])
     traj = run(spec, w, lambda m: next(answers, P.answer("DOWN", {})), budget=2)
-    assert traj["messages"][2]["content"] == "error: no exit RIGHT from hall.\nCurrent position: hall."
+    assert traj["messages"][2]["content"] == "error: no exit RIGHT from your cell.\nCurrent position: hall."
     assert traj["messages"][4]["content"] == "OK.\nCurrent position: corridor 1."
 
 
@@ -369,7 +369,7 @@ def test_move_feedback_map():
     answers = iter([P.answer("RIGHT", {}), P.answer("UP", {}), P.answer("SEARCH", {})])
     traj = run(spec, w, lambda m: next(answers, P.answer("DOWN", {})), budget=3, move_feedback="map")
     blocked, moved, tool = (traj["messages"][i]["content"] for i in (2, 4, 6))
-    assert blocked.startswith("error: no exit RIGHT from hall.\nCurrent position: hall.\nMap:\n")
+    assert blocked.startswith("error: no exit RIGHT from your cell.\nCurrent position: hall.\nMap:\n")
     assert "- hall (start; you are here):" in blocked
     assert "- corridor 1 (you are here):" in moved and "- hall (start):" in moved
     assert moved.count("\n- ") == len(spec.cells)  # one line per cell
@@ -414,6 +414,6 @@ def test_move_feedback_grid():
     traj = run(spec, w, lambda m: next(answers, P.answer("DOWN", {})), budget=3, move_feedback="grid")
     first, blocked, moved, tool = (traj["messages"][i]["content"] for i in (0, 2, 4, 6))
     assert first.endswith(P.grid_lines(spec, here="hall")) and "Current position" not in first
-    assert blocked == "error: no exit RIGHT from hall.\n" + P.grid_lines(spec, here="hall")
+    assert blocked == "error: no exit RIGHT from your cell.\n" + P.grid_lines(spec, here="hall")
     assert moved == "OK.\n" + P.grid_lines(spec, here="c1")
     assert "\n0 # #" not in tool and "Current position" not in tool  # tools return their output only
