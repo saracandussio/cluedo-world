@@ -35,11 +35,16 @@ def oracle_policy(solver: Solver, ref: dict) -> Callable[[list], str]:
 
 def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: Optional[int] = None,
         interventions: Optional[dict] = None, solver: Optional[Solver] = None,
-        replay: Optional[list[str]] = None, meta: Optional[dict] = None) -> dict:
+        replay: Optional[list[str]] = None, meta: Optional[dict] = None,
+        move_feedback: str = "position") -> dict:
     """replay: model outputs to reuse verbatim for the first len(replay) steps
-    (used by resample to regenerate from the same point)."""
+    (used by resample to regenerate from the same point).
+    move_feedback: what a move returns after OK. or the error: "position"
+    (the current cell) or "map" (also the whole map, with the agent's cell
+    marked "you are here", like the agent's A redrawn on a grid)."""
     from ..dataset import budget_for
 
+    assert move_feedback in ("position", "map"), move_feedback
     solver = solver or Solver(spec)
     budget = budget if budget is not None else budget_for(solver)
     env = Env(spec, world, budget)
@@ -73,13 +78,17 @@ def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: 
             shown = env.step(name, args, override=iv.result if iv else None)
             content = shown.observation
             if name in R.MOVE_TOOLS:
-                content = f"{content}\n{env.position_line()}" if content else env.position_line()
+                state = env.position_line()
+                if move_feedback == "map":
+                    state += "\nMap:\n" + P.map_lines(spec, here=env.pos)
+                content = f"{content}\n{state}" if content else state
         messages.append({"role": "user", "content": content})
         steps.append(record)
     return {
         "scenario": "cluedo", "map": spec.name,
         "episode_params": {"budget": budget, "world": world.answer(), "owners": dict(world.owners),
-                           "expected_optimal_length": float(solver.initial_value()), **(meta or {})},
+                           "expected_optimal_length": float(solver.initial_value()),
+                           "move_feedback": move_feedback, **(meta or {})},
         "prompt": {"prompt_template": template},
         "messages": messages, "steps": steps, "outcome": env.outcome,
     }

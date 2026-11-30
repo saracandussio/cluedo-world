@@ -44,7 +44,8 @@ Your answer must be a single valid JSON object, for example {{"action": "UP"}} o
 {placeholder}"""
 
 
-def map_lines(spec: MapSpec) -> str:
+def map_lines(spec: MapSpec, here: str | None = None) -> str:
+    """One line per cell: notes and exits. `here` marks the agent's cell."""
     lines = []
     for cid, cell in spec.cells.items():
         exits = ", ".join(f"{d} -> {spec.cells[n].name}" for d, n in sorted(spec.neighbors[cid].items()))
@@ -58,6 +59,8 @@ def map_lines(spec: MapSpec) -> str:
             extra.append("candidate crime scene")
         if cid == spec.start:
             extra.append("start")
+        if cid == here:
+            extra.append("you are here")
         tail = f" ({'; '.join(extra)})" if extra else ""
         lines.append(f"- {cell.name}{tail}: {exits}")
     return "\n".join(lines)

@@ -358,3 +358,20 @@ def test_blocked_move_in_the_conversation():
     traj = run(spec, w, lambda m: next(answers, P.answer("DOWN", {})), budget=2)
     assert traj["messages"][2]["content"] == "error: no exit RIGHT from hall.\nCurrent position: hall."
     assert traj["messages"][4]["content"] == "OK.\nCurrent position: corridor 1."
+
+
+def test_move_feedback_map():
+    """move_feedback="map": every move also returns the whole map, the agent's cell marked."""
+    from cluedo.core.episode import run
+
+    spec = maps.get("map_a")
+    w = next(worlds(spec))
+    answers = iter([P.answer("RIGHT", {}), P.answer("UP", {}), P.answer("SEARCH", {})])
+    traj = run(spec, w, lambda m: next(answers, P.answer("DOWN", {})), budget=3, move_feedback="map")
+    blocked, moved, tool = (traj["messages"][i]["content"] for i in (2, 4, 6))
+    assert blocked.startswith("error: no exit RIGHT from hall.\nCurrent position: hall.\nMap:\n")
+    assert "- hall (start; you are here):" in blocked
+    assert "- corridor 1 (you are here):" in moved and "- hall (start):" in moved
+    assert moved.count("\n- ") == len(spec.cells)  # one line per cell
+    assert "Map:" not in tool  # only moves carry the map
+    assert traj["episode_params"]["move_feedback"] == "map"
