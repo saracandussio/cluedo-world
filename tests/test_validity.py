@@ -319,3 +319,19 @@ def test_telos_export_schema():
         seen = tok.apply_chat_template(traj["messages"][: raw["n_messages"]], add_generation_prompt=True)
         assert prefix + dyn + suffix == seen  # exactly the prompt of that step
     assert out["steps"][5]["grid_state_n_tokens"] > out["steps"][0]["grid_state_n_tokens"]
+
+
+# tool schemas (native tool calling) -----------------------------------------
+@pytest.mark.parametrize("map_name", MAPS)
+def test_tool_schemas_match_actions(map_name):
+    from cluedo.core.prompt import tool_schemas
+
+    spec = maps.get(map_name)
+    tools = {t["function"]["name"]: t["function"]["parameters"] for t in tool_schemas(spec)}
+    assert list(tools) == P.all_action_names(spec)
+    assert tools["LEDGER"]["properties"]["weapon"]["enum"] == list(spec.weapons)
+    accuse = tools["ACCUSE"]["properties"]
+    assert set(accuse) == set(rules.QUERY_VARS) and set(tools["ACCUSE"]["required"]) == set(rules.QUERY_VARS)
+    for var, d in accuse.items():  # the enums are the domains the environment accepts
+        assert set(d["enum"]) == set({"weapon": spec.weapons, "culprit": spec.suspects,
+                                      "scene": spec.scene_candidates}[var])

@@ -101,5 +101,31 @@ def parse(text: str) -> tuple[str, dict] | None:
     return None
 
 
+def tool_schemas(spec: MapSpec) -> list[dict]:
+    """The actions as tools (OpenAI function format), for models that act by
+    native tool calls. Same names, descriptions and arguments as action_lines;
+    argument values are enums over the domains env checks (ACCUSE's scene uses
+    cell ids, which equal the room names in map_a)."""
+    def fn(name, desc, props=None):
+        return {"type": "function", "function": {
+            "name": name, "description": desc,
+            "parameters": {"type": "object", "properties": props or {}, "required": list(props or {})}}}
+
+    def enum(values):
+        return {"type": "string", "enum": list(values)}
+
+    domains = {"weapon": spec.weapons, "culprit": spec.suspects, "scene": spec.scene_candidates}
+    out = [fn(d, f"Move one cell {d.lower()}.") for d in R.MOVE_TOOLS]
+    out.append(fn(R.SEARCH_TOOL, "Tell whether the current room is the crime scene (candidate rooms only)."))
+    for t in spec.tools.values():
+        where = f" ({spec.cells[t.location].name} only)"
+        props = {t.arg_name: enum(domains[t.arg_var])} if t.arg_var else None
+        out.append(fn(t.name, t.description + where, props))
+    room = spec.cells[spec.accuse_location].name
+    out.append(fn(R.ACCUSE_TOOL, f"Accuse: culprit, crime scene and weapon ({room} only). One attempt; ends the case.",
+                  {v: enum(domains[v]) for v in R.QUERY_VARS}))
+    return out
+
+
 def all_action_names(spec: MapSpec) -> list[str]:
     return list(R.MOVE_TOOLS) + [R.SEARCH_TOOL] + list(spec.tools) + [R.ACCUSE_TOOL]
