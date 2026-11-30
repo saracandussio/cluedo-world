@@ -37,7 +37,7 @@ suffix (generation prompt) is exactly the prompt the model saw, so
 ## Rules
 
 - `UP`/`DOWN`/`LEFT`/`RIGHT` move one cell; output `OK.` whatever happens
-  (a wall leaves the agent in place).
+  (a direction without an exit returns an error and leaves the agent in place).
 - `SEARCH` (candidate rooms): whether this room is the crime scene.
 - `AUTOPSY` (morgue): the weapon. `LEDGER(weapon)` (library): the owner of
   any weapon, no error for a "wrong" one. Owners are distinct, so owners

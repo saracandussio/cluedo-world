@@ -20,7 +20,7 @@ TEMPLATE = """# Instructions
 You are a detective solving a murder case by moving through a building and using investigation actions. Find the culprit, the crime scene and the weapon, then accuse.
 
 Rules:
-- UP, DOWN, LEFT, RIGHT move you one cell. A move returns OK. followed by your current position.
+- UP, DOWN, LEFT, RIGHT move you one cell. A move returns OK. followed by your new position; a direction without an exit returns an error and you stay where you are.
 - Investigation actions only work in the room where they are located.
 - The culprit is the owner of the murder weapon. Every weapon belongs to a different suspect, and every weapon is equally likely.
 - The crime scene is one of the candidate rooms, each equally likely. SEARCH inside a candidate room tells whether it is the crime scene. Corridors are never the crime scene.

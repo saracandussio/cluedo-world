@@ -193,8 +193,8 @@ def test_budget(m):
 def test_env_errors_map_a():
     spec = maps.get("map_a")
     env = Env(spec, next(worlds(spec)), budget=8)
-    r = env.step("RIGHT")  # no exit: silent, agent stays
-    assert r.observation == rules.MOVE_OK and env.pos == "hall"
+    r = env.step("RIGHT")  # no exit: an error, the agent stays
+    assert r.error and r.observation == "error: no exit RIGHT from hall." and env.pos == "hall"
     assert env.step("UP").observation == rules.MOVE_OK and env.pos == "c1"
     env.step("DOWN")
     assert env.step("SEARCH").observation.startswith("error: SEARCH can only")
@@ -346,3 +346,15 @@ def test_map_marks_where_each_place_bound_action_works():
         assert not any("ACCUSE" in l for l in lines.values())
     for t in spec.tools.values():
         assert f"actions: {t.name}" in lines[spec.cells[t.location].name]
+
+
+def test_blocked_move_in_the_conversation():
+    """A blocked move says so (never OK.), then the unchanged position."""
+    from cluedo.core.episode import run
+
+    spec = maps.get("map_a")
+    w = next(worlds(spec))
+    answers = iter([P.answer("RIGHT", {}), P.answer("UP", {})])
+    traj = run(spec, w, lambda m: next(answers, P.answer("DOWN", {})), budget=2)
+    assert traj["messages"][2]["content"] == "error: no exit RIGHT from hall.\nCurrent position: hall."
+    assert traj["messages"][4]["content"] == "OK.\nCurrent position: corridor 1."

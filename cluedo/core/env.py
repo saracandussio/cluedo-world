@@ -44,9 +44,11 @@ class Env:
         """Outcome of an action without applying it: (result, new position)."""
         spec = self.spec
         if name in R.MOVE_TOOLS:
-            # silent: no world state in the output; a wall leaves the agent in place
-            nxt = spec.neighbors[self.pos].get(name, self.pos)
-            return StepResult(R.MOVE_OK), nxt
+            # no world state in the output; a wall is an error and leaves the agent in place
+            if name not in spec.neighbors[self.pos]:
+                cell = spec.cells[self.pos].name
+                return StepResult(R.ERR_NO_EXIT.format(direction=name, cell=cell), error=True), self.pos
+            return StepResult(R.MOVE_OK), spec.neighbors[self.pos][name]
         if name == R.ACCUSE_TOOL:
             return self._accuse_result(args), self.pos
         if name == R.SEARCH_TOOL:
