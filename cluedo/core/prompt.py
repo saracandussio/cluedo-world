@@ -49,9 +49,11 @@ def map_lines(spec: MapSpec) -> str:
     for cid, cell in spec.cells.items():
         exits = ", ".join(f"{d} -> {spec.cells[n].name}" for d, n in sorted(spec.neighbors[cid].items()))
         extra = []
-        tools = spec.tools_at(cid)
-        if tools:
-            extra.append("actions: " + ", ".join(t.name for t in tools))
+        names = [t.name for t in spec.tools_at(cid)]
+        if cid == spec.accuse_location:
+            names.append(R.ACCUSE_TOOL)  # like every place-bound action, ACCUSE is marked on its room
+        if names:
+            extra.append("actions: " + ", ".join(names))
         if cid in spec.scene_candidates:
             extra.append("candidate crime scene")
         if cid == spec.start:

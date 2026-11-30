@@ -335,3 +335,11 @@ def test_tool_schemas_match_actions(map_name):
     for var, d in accuse.items():  # the enums are the domains the environment accepts
         assert set(d["enum"]) == set({"weapon": spec.weapons, "culprit": spec.suspects,
                                       "scene": spec.scene_candidates}[var])
+
+
+def test_map_marks_where_each_place_bound_action_works():
+    spec = maps.get("map_a")
+    lines = {l.split(" (")[0].split(":")[0][2:]: l for l in P.map_lines(spec).splitlines()}
+    assert "actions: ACCUSE" in lines[spec.cells[spec.accuse_location].name]
+    for t in spec.tools.values():
+        assert f"actions: {t.name}" in lines[spec.cells[t.location].name]
