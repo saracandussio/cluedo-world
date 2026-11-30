@@ -34,7 +34,7 @@ CASE_CLOSED = "Case closed."
 
 SEARCH_TOOL = "SEARCH"
 SCENE_HERE = "This is the crime scene."
-SCENE_NOT_HERE = "No signs of the crime here."
+SCENE_NOT_HERE = "This is not the crime scene."  # unambiguous, symmetric to SCENE_HERE
 ERR_SEARCH_LOCATION = "error: SEARCH can only be used in a candidate room."
 
 MOVE_OK = "OK."
