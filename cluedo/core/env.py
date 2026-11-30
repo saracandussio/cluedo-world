@@ -75,7 +75,7 @@ class Env:
                 "scene": self.spec.scene_candidates}[var]
 
     def _accuse_result(self, args: dict) -> StepResult:
-        if self.pos != self.spec.accuse_location:
+        if self.spec.accuse_location is not None and self.pos != self.spec.accuse_location:
             room = self.spec.cells[self.spec.accuse_location].name
             return StepResult(R.ERR_ACCUSE_LOCATION.format(room=room), error=True)
         for var in R.QUERY_VARS:

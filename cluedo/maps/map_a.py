@@ -66,7 +66,7 @@ def build() -> MapSpec:
                            reveals="culprit", run=_ledger, arg_var="weapon", arg_name="weapon"),
     }
     return MapSpec(
-        name="map_a", cells=cells, edges=edges, start="hall", accuse_location="hall",
+        name="map_a", cells=cells, edges=edges, start="hall", accuse_location=None,  # ACCUSE anywhere
         scene_candidates=("morgue", "security", "greenhouse", "library"),
         suspects=SUSPECTS, weapons=WEAPONS, tools=tools, decoy_rooms=("security",),
     )
@@ -75,8 +75,8 @@ def build() -> MapSpec:
 # Facts used by the tests: the structure this map is supposed to have.
 EXPECTED = {
     "dependencies": {"AUTOPSY": frozenset(), "LEDGER": frozenset({"weapon"})},
-    "optimal_length": {"morgue": 14, "library": 15, "greenhouse": 20, "security": 20},
+    "optimal_length": {"morgue": 11, "library": 12, "greenhouse": 18, "security": 18},  # ACCUSE anywhere
     "first_action": "UP",
-    "initial_expected_value": Fraction(69, 4),
+    "initial_expected_value": Fraction(59, 4),
     "decoy_text": "A stopped clock was found in the security room.",
 }

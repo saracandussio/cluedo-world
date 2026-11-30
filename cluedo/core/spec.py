@@ -55,7 +55,7 @@ class MapSpec:
     cells: dict[str, Cell]
     edges: list[tuple[str, str]]
     start: str
-    accuse_location: str
+    accuse_location: Optional[str]  # room where ACCUSE works; None = anywhere
     scene_candidates: tuple[str, ...]
     suspects: tuple[str, ...]
     weapons: tuple[str, ...]
@@ -69,7 +69,7 @@ class MapSpec:
             d = direction(self.cells[a].xy, self.cells[b].xy)
             self.neighbors[a][d] = b
             self.neighbors[b][DIRECTIONS[d]] = a
-        assert self.start in self.cells and self.accuse_location in self.cells
+        assert self.start in self.cells and (self.accuse_location is None or self.accuse_location in self.cells)
         for r in self.scene_candidates:
             assert self.cells[r].kind == "room", r
         for t in self.tools.values():

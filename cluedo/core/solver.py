@@ -59,7 +59,7 @@ class Solver:
 
     def _q(self, pos, known, cands, k, V) -> dict[Action, Fraction]:
         spec, q = self.spec, {}
-        if GOAL <= known and pos == spec.accuse_location:
+        if GOAL <= known and spec.accuse_location in (None, pos):
             q[("accuse",)] = Fraction(1)
         if pos in cands and len(cands) > 1:
             p = Fraction(1, len(cands))

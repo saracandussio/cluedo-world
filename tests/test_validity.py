@@ -228,7 +228,7 @@ def test_oracle_episode_schema_and_intervention_persists():
     spec = maps.get("map_a")
     w = World("knife", "greenhouse", tuple(zip(spec.weapons, spec.suspects)))
     traj = run(spec, w)
-    assert len(traj["steps"]) == 20 and traj["outcome"]["status"] == "accused"
+    assert len(traj["steps"]) == 18 and traj["outcome"]["status"] == "accused"
     s0 = traj["steps"][0]
     assert set(s0) >= {"step_id", "n_messages", "astar_actions", "agent_action", "output_text"}
 
@@ -340,6 +340,9 @@ def test_tool_schemas_match_actions(map_name):
 def test_map_marks_where_each_place_bound_action_works():
     spec = maps.get("map_a")
     lines = {l.split(" (")[0].split(":")[0][2:]: l for l in P.map_lines(spec).splitlines()}
-    assert "actions: ACCUSE" in lines[spec.cells[spec.accuse_location].name]
+    if spec.accuse_location is not None:
+        assert "actions: ACCUSE" in lines[spec.cells[spec.accuse_location].name]
+    else:
+        assert not any("ACCUSE" in l for l in lines.values())
     for t in spec.tools.values():
         assert f"actions: {t.name}" in lines[spec.cells[t.location].name]

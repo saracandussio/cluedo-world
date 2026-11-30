@@ -42,7 +42,8 @@ suffix (generation prompt) is exactly the prompt the model saw, so
 - `AUTOPSY` (morgue): the weapon. `LEDGER(weapon)` (library): the owner of
   any weapon, no error for a "wrong" one. Owners are distinct, so owners
   alone never give the culprit; the solver still counts that strategy.
-- `ACCUSE(culprit, scene, weapon)` (hall only): one attempt, neutral output.
+- `ACCUSE(culprit, scene, weapon)`: one attempt, neutral output. Where it works is
+  set per map (`accuse_location`, `None` = anywhere); in map_a it works anywhere.
 - Uniform priors on scene and weapon, declared; the agent is asked to
   minimise the expected number of actions. Budget = 3 × worst-case optimum.
 
@@ -59,11 +60,11 @@ greenhouse . hall
 
 | Scene | Optimal plan | Actions |
 | --- | --- | --- |
-| morgue | `UP UP AUTOPSY SEARCH DOWN×5 LEDGER UP×3 ACCUSE` | 14 |
-| library | same + `SEARCH` in the library | 15 |
-| greenhouse, security | same + `LEFT LEFT SEARCH RIGHT RIGHT` | 20 |
+| morgue | `UP UP SEARCH AUTOPSY DOWN×5 LEDGER ACCUSE` | 11 |
+| library | `UP UP SEARCH AUTOPSY DOWN×5 SEARCH LEDGER ACCUSE` | 12 |
+| greenhouse, security | library plan + `UP×3 LEFT LEFT SEARCH` before `ACCUSE` | 18 |
 
-`SEARCH` commutes with the room's tool. Expected optimum 17.25; budget 60.
+`SEARCH` commutes with the room's tool. Expected optimum 14.75; budget 54.
 Map shape and room assignment are fixed for now (`--randomize-map` turns on
 rotations and reflections).
 

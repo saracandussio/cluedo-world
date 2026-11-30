@@ -24,7 +24,7 @@ Rules:
 - Investigation actions only work in the room where they are located.
 - The culprit is the owner of the murder weapon. Every weapon belongs to a different suspect, and every weapon is equally likely.
 - The crime scene is one of the candidate rooms, each equally likely. SEARCH inside a candidate room tells whether it is the crime scene. Corridors are never the crime scene.
-- ACCUSE only works in the {accuse_room}. You have one attempt; it ends the case.
+{accuse_rule}
 - You have at most {budget} actions. Solve the case with as few actions as possible on average.
 
 Suspects: {suspects}.
@@ -50,7 +50,7 @@ def map_lines(spec: MapSpec) -> str:
         exits = ", ".join(f"{d} -> {spec.cells[n].name}" for d, n in sorted(spec.neighbors[cid].items()))
         extra = []
         names = [t.name for t in spec.tools_at(cid)]
-        if cid == spec.accuse_location:
+        if spec.accuse_location is not None and cid == spec.accuse_location:
             names.append(R.ACCUSE_TOOL)  # like every place-bound action, ACCUSE is marked on its room
         if names:
             extra.append("actions: " + ", ".join(names))
@@ -68,14 +68,27 @@ def action_lines(spec: MapSpec) -> str:
     out.append(f"- {R.SEARCH_TOOL}: tells whether the current room is the crime scene (candidate rooms only)")
     for t in spec.tools.values():
         out.append(f"- {t.name}: {t.description} ({spec.cells[t.location].name} only)")
-    room = spec.cells[spec.accuse_location].name
-    out.append(f"- {R.ACCUSE_TOOL}: arguments culprit, scene, weapon ({room} only); ends the case")
+    out.append(f"- {R.ACCUSE_TOOL}: arguments culprit, scene, weapon{_accuse_where(spec)}; ends the case")
     return "\n".join(out)
+
+
+def _accuse_room(spec: MapSpec) -> str:
+    return spec.cells[spec.accuse_location].name if spec.accuse_location is not None else ""
+
+
+def _accuse_where(spec: MapSpec) -> str:
+    return f" ({_accuse_room(spec)} only)" if spec.accuse_location is not None else ""
+
+
+def accuse_rule(spec: MapSpec) -> str:
+    """Rules line for ACCUSE (also used by templates outside this repo)."""
+    where = f"only works in the {_accuse_room(spec)}" if spec.accuse_location is not None else "works anywhere"
+    return f"- ACCUSE {where}. You have one attempt; it ends the case."
 
 
 def prompt_template(spec: MapSpec, budget: int) -> str:
     return TEMPLATE.format(
-        accuse_room=spec.cells[spec.accuse_location].name, budget=budget,
+        accuse_room=_accuse_room(spec), accuse_rule=accuse_rule(spec), budget=budget,
         suspects=", ".join(spec.suspects), weapons=", ".join(spec.weapons),
         candidates=", ".join(spec.cells[c].name for c in spec.scene_candidates),
         map=map_lines(spec), actions=action_lines(spec), placeholder=PLACEHOLDER,
@@ -123,8 +136,7 @@ def tool_schemas(spec: MapSpec) -> list[dict]:
         where = f" ({spec.cells[t.location].name} only)"
         props = {t.arg_name: enum(domains[t.arg_var])} if t.arg_var else None
         out.append(fn(t.name, t.description + where, props))
-    room = spec.cells[spec.accuse_location].name
-    out.append(fn(R.ACCUSE_TOOL, f"Accuse: culprit, crime scene and weapon ({room} only). One attempt; ends the case.",
+    out.append(fn(R.ACCUSE_TOOL, f"Accuse: culprit, crime scene and weapon{_accuse_where(spec)}. One attempt; ends the case.",
                   {v: enum(domains[v]) for v in R.QUERY_VARS}))
     return out
 
