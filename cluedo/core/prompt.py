@@ -66,6 +66,43 @@ def map_lines(spec: MapSpec, here: str | None = None) -> str:
     return "\n".join(lines)
 
 
+WALL, CORRIDOR, AGENT = "#", "_", "A"
+
+
+def cell_symbols(spec: MapSpec) -> dict[str, str]:
+    """One character per cell: rooms by initial (H, M, ...), every corridor _."""
+    sym = {cid: CORRIDOR if c.kind == "corridor" else c.name[0].upper() for cid, c in spec.cells.items()}
+    rooms = [s for s in sym.values() if s != CORRIDOR]
+    assert len(set(rooms)) == len(rooms) and not {WALL, AGENT} & set(rooms), f"ambiguous room symbols: {sym}"
+    return sym
+
+
+def grid_lines(spec: MapSpec, here: str | None = None) -> str:
+    """The map drawn as a grid (as in Arghal et al.): one symbol per cell
+    (rooms by initial, corridors _), walls # all around, row and column
+    numbers, UP = row above; `here` is drawn as A. Only valid if grid
+    adjacency is exactly the map's edges: checked here, so the drawing never
+    misleads."""
+    pos = {c.xy: cid for cid, c in spec.cells.items()}
+    for (x, y), a in pos.items():
+        for (dx, dy), d in (((0, 1), "UP"), ((1, 0), "RIGHT")):
+            b = pos.get((x + dx, y + dy))
+            assert b is None or spec.neighbors[a].get(d) == b, f"{a} and {b} adjacent but not connected"
+    xs, ys = [x for x, _ in pos], [y for _, y in pos]
+    cols, rows = range(min(xs) - 1, max(xs) + 2), range(max(ys) + 1, min(ys) - 2, -1)
+    sym = dict(cell_symbols(spec), **({here: AGENT} if here else {}))
+    out = ["  " + " ".join(str(i) for i in range(len(cols)))]
+    for r, y in enumerate(rows):
+        out.append(f"{r} " + " ".join(sym[pos[(x, y)]] if (x, y) in pos else WALL for x in cols))
+    return "\n".join(out)
+
+
+def grid_legend(spec: MapSpec) -> str:
+    sym = cell_symbols(spec)
+    rooms = [f"{sym[c]} = {spec.cells[c].name}" for c in spec.cells if sym[c] != CORRIDOR]
+    return ", ".join([f"{WALL} = wall", f"{CORRIDOR} = corridor"] + rooms + [f"{AGENT} = your position"])
+
+
 def action_lines(spec: MapSpec) -> str:
     out = [f"- {d}: move one cell {d.lower()}" for d in R.MOVE_TOOLS]
     out.append(f"- {R.SEARCH_TOOL}: tells whether the current room is the crime scene (candidate rooms only)")
@@ -94,7 +131,8 @@ def prompt_template(spec: MapSpec, budget: int) -> str:
         accuse_room=_accuse_room(spec), accuse_rule=accuse_rule(spec), budget=budget,
         suspects=", ".join(spec.suspects), weapons=", ".join(spec.weapons),
         candidates=", ".join(spec.cells[c].name for c in spec.scene_candidates),
-        map=map_lines(spec), actions=action_lines(spec), placeholder=PLACEHOLDER,
+        map=map_lines(spec), grid=grid_lines(spec), grid_legend=grid_legend(spec),
+        actions=action_lines(spec), placeholder=PLACEHOLDER,
     )
 
 

@@ -375,3 +375,45 @@ def test_move_feedback_map():
     assert moved.count("\n- ") == len(spec.cells)  # one line per cell
     assert "Map:" not in tool  # only moves carry the map
     assert traj["episode_params"]["move_feedback"] == "map"
+
+
+def test_grid_drawing_matches_the_map():
+    """Every cell is drawn where its coordinates say, and every move on the
+    drawing lands on the cell the map says (walls = no exit)."""
+    spec = maps.get("map_a")
+    rows = P.grid_lines(spec).splitlines()[1:]
+    grid = [r.split()[1:] for r in rows]
+    sym = P.cell_symbols(spec)
+    xs = [c.xy[0] for c in spec.cells.values()]
+    ys = [c.xy[1] for c in spec.cells.values()]
+    at = {cid: (max(ys) + 1 - c.xy[1], c.xy[0] - min(xs) + 1) for cid, c in spec.cells.items()}
+    assert sum(s != P.WALL for r in grid for s in r) == len(spec.cells)
+    for cid, (i, j) in at.items():
+        assert grid[i][j] == sym[cid]
+    cell_at = {v: k for k, v in at.items()}
+    step = {"UP": (-1, 0), "DOWN": (1, 0), "LEFT": (0, -1), "RIGHT": (0, 1)}
+    for cid, (i, j) in at.items():
+        for d, (di, dj) in step.items():
+            assert cell_at.get((i + di, j + dj)) == spec.neighbors[cid].get(d), (cid, d)
+    assert all(r.split()[1] == P.WALL and r.split()[-1] == P.WALL for r in rows)  # walls all around
+    assert {sym[c] for c in spec.cells if spec.cells[c].kind == "corridor"} == {P.CORRIDOR}
+    # A replaces exactly the agent's cell
+    marked = [r.split()[1:] for r in P.grid_lines(spec, here="c3").splitlines()[1:]]
+    diff = [(i, j) for i in range(len(grid)) for j in range(len(grid[0])) if grid[i][j] != marked[i][j]]
+    assert diff == [at["c3"]] and marked[at["c3"][0]][at["c3"][1]] == P.AGENT
+
+
+def test_move_feedback_grid():
+    """move_feedback="grid": the start and every move show the grid with A,
+    instead of the position line."""
+    from cluedo.core.episode import run
+
+    spec = maps.get("map_a")
+    w = next(worlds(spec))
+    answers = iter([P.answer("RIGHT", {}), P.answer("UP", {}), P.answer("SEARCH", {})])
+    traj = run(spec, w, lambda m: next(answers, P.answer("DOWN", {})), budget=3, move_feedback="grid")
+    first, blocked, moved, tool = (traj["messages"][i]["content"] for i in (0, 2, 4, 6))
+    assert first.endswith(P.grid_lines(spec, here="hall")) and "Current position" not in first
+    assert blocked == "error: no exit RIGHT from hall.\n" + P.grid_lines(spec, here="hall")
+    assert moved == "OK.\n" + P.grid_lines(spec, here="c1")
+    assert "\n0 # #" not in tool and "Current position" not in tool  # tools return their output only

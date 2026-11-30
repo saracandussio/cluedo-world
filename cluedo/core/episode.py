@@ -39,19 +39,26 @@ def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: 
         move_feedback: str = "position") -> dict:
     """replay: model outputs to reuse verbatim for the first len(replay) steps
     (used by resample to regenerate from the same point).
-    move_feedback: what a move returns after OK. or the error: "position"
-    (the current cell) or "map" (also the whole map, with the agent's cell
-    marked "you are here", like the agent's A redrawn on a grid)."""
+    move_feedback: how the agent's position is shown, at the start and after
+    every move (after OK. or the error): "position" (Current position: X.),
+    "map" (that plus the whole map with "you are here") or "grid" (the map
+    drawn as a grid with the agent as A, instead of the position line)."""
     from ..dataset import budget_for
 
-    assert move_feedback in ("position", "map"), move_feedback
+    assert move_feedback in ("position", "map", "grid"), move_feedback
     solver = solver or Solver(spec)
     budget = budget if budget is not None else budget_for(solver)
     env = Env(spec, world, budget)
     ref = {"env": env}
     policy = policy or oracle_policy(solver, ref)
     template = P.prompt_template(spec, budget)
-    messages = [{"role": "user", "content": P.render(template, [env.position_line()])}]
+    def state() -> str:
+        if move_feedback == "grid":
+            return P.grid_lines(spec, here=env.pos)
+        s = env.position_line()
+        return s + "\nMap:\n" + P.map_lines(spec, here=env.pos) if move_feedback == "map" else s
+
+    messages = [{"role": "user", "content": P.render(template, [state() if move_feedback == "grid" else env.position_line()])}]
     steps = []
     while not env.done:
         t = len(steps)
@@ -78,10 +85,7 @@ def run(spec, world, policy: Optional[Callable[[list], str]] = None, *, budget: 
             shown = env.step(name, args, override=iv.result if iv else None)
             content = shown.observation
             if name in R.MOVE_TOOLS:
-                state = env.position_line()
-                if move_feedback == "map":
-                    state += "\nMap:\n" + P.map_lines(spec, here=env.pos)
-                content = f"{content}\n{state}" if content else state
+                content = f"{content}\n{state()}" if content else state()
         messages.append({"role": "user", "content": content})
         steps.append(record)
     return {
